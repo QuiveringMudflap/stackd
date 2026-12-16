@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stackd — The Story Behind the App</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --bg-2: #0f0f0f;
+    --surface: #161616;
+    --surface-2: #1e1e1e;
+    --border: #262626;
+    --border-2: #2f2f2f;
+    --text: #f5f5f5;
+    --text-2: #c4c4c4;
+    --sub: #888;
+    --dim: #555;
+    --lime: #c8ff00;
+    --lime-soft: rgba(200,255,0,.08);
+    --red: #ff4444;
+    --blue: #4b9cff;
+  }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow: hidden; -webkit-font-smoothing: antialiased;
+    font-size: 16px; line-height: 1.5;
+  }
+
+  #deck { width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+
+  /* ── Top chrome ── */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; z-index: 100;
+    pointer-events: none;
+  }
+  #brand {
+    font-family: 'Inter', sans-serif;
+    font-weight: 900; font-style: italic; font-size: 18px;
+    letter-spacing: -.02em; color: var(--lime);
+  }
+  #brand .dot { color: #fff; }
+  #brand .sub { color: var(--dim); font-style: normal; font-weight: 600; font-size: 12px; margin-left: 10px; letter-spacing: 0; }
+
+  #counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600; color: var(--dim);
+    letter-spacing: .08em;
+  }
+  #counter b { color: var(--text); font-weight: 600; }
+
+  #progress {
+    position: fixed; bottom: 0; left: 0; height: 2px;
+    background: var(--lime); z-index: 100;
+    transition: width .5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── Nav ── */
+  .nav-arrow {
+    position: fixed; bottom: 28px; width: 36px; height: 36px;
+    border-radius: 50%; background: transparent;
+    border: 1px solid var(--border-2);
+    display: grid; place-items: center; cursor: pointer; z-index: 100;
+    color: var(--sub); transition: all .15s;
+  }
+  .nav-arrow:hover { color: var(--text); border-color: var(--text); }
+  #prev { right: 76px; }
+  #next { right: 28px; }
+  .nav-arrow svg { width: 14px; height: 14px; }
+
+  /* ── Slide base ── */
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; align-items: center;
+    padding: 100px 8vw 80px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .5s cubic-bezier(.4,0,.2,1);
+  }
+  .slide.active { opacity: 1; pointer-events: all; }
+  .slide-inner {
+    max-width: 1100px; width: 100%; margin: 0 auto;
+  }
+
+  /* ── Typography ── */
+  .chapter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: var(--lime); margin-bottom: 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .chapter::before {
+    content: ''; width: 24px; height: 1px; background: var(--lime);
+  }
+
+  h1.head {
+    font-size: clamp(40px, 5.6vw, 76px);
+    font-weight: 800; letter-spacing: -.035em;
+    line-height: 1.02; color: var(--text);
+    margin-bottom: 28px;
+  }
+  h1.head em { font-style: italic; color: var(--lime); font-weight: 900; }
+
+  h2.sub-head {
+    font-size: clamp(22px, 2.4vw, 30px);
+    font-weight: 700; letter-spacing: -.02em;
+    line-height: 1.25; color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  p.lead {
+    font-size: clamp(17px, 1.5vw, 20px);
+    color: var(--text-2); line-height: 1.55;
+    max-width: 640px; font-weight: 400;
+  }
+  p.lead strong { color: var(--text); font-weight: 700; }
+  p.body { font-size: 15px; color: var(--sub); line-height: 1.6; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+
+  /* ── Two column layout ── */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+  .split.tight { gap: 48px; }
+  .split-left .lead { max-width: none; }
+
+  /* ── Phone mockup (fake screenshots of "early versions") ── */
+  .phone {
+    width: 280px; height: 580px;
+    margin: 0 auto;
+    border-radius: 36px;
+    padding: 12px;
+    background: #1a1a1a;
+    box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 1px var(--border-2);
+    position: relative;
+  }
+  .phone::before {
+    content: ''; position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    width: 100px; height: 24px; background: #000; border-radius: 12px; z-index: 2;
+  }
+  .phone-screen {
+    width: 100%; height: 100%; border-radius: 28px;
+    overflow: hidden; position: relative;
+  }
+
+  /* — V0.1: Bootstrap horror — */
+  .screen-v01 {
+    background: #ffffff; color: #333; font-family: Arial, sans-serif;
+    padding: 50px 16px 16px;
+  }
+  .screen-v01 .nav {
+    background: #1d6cb1; color: white; padding: 10px 12px;
+    font-weight: 700; font-size: 13px;
+    margin: -50px -16px 16px; padding-top: 50px;
+  }
+  .screen-v01 h3 { font-size: 14px; margin-bottom: 8px; }
+  .screen-v01 .btn-bs {
+    background: #1d6cb1; color: white; padding: 8px 12px;
+    border-radius: 4px; font-size: 12px; display: inline-block;
+    margin: 4px 2px;
+  }
+  .screen-v01 .btn-bs.success { background: #28a745; }
+  .screen-v01 .btn-bs.warn { background: #ffc107; color: #333; }
+  .screen-v01 .alert {
+    background: #d4edda; color: #155724; padding: 8px;
+    border-radius: 3px; font-size: 11px; margin-top: 12px;
+    border-left: 3px solid #28a745;
+  }
+  .screen-v01 .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    background: #eee; padding: 4px; margin: 12px -16px -16px;
+    border-top: 1px solid #ccc; font-size: 9px; text-align: center;
+  }
+  .screen-v01 .tabs > div { background: white; padding: 6px 2px; }
+
+  /* — V0.2: Cyberpunk overload — */
+  .screen-v02 {
+    background: #0a0014; color: #00ffe5;
+    font-family: 'Courier New', monospace;
+    padding: 50px 14px 14px;
+    background-image:
+      linear-gradient(rgba(255,0,128,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,229,.06) 1px, transparent 1px);
+    background-size: 12px 12px;
+  }
+  .screen-v02 h3 {
+    color: #ff0080; font-size: 16px; font-weight: 900;
+    text-transform: uppercase; letter-spacing: 2px;
+    text-shadow: 0 0 12px #ff0080;
+    margin-bottom: 14px;
+  }
+  .screen-v02 .stat-row {
+    border: 1px solid #00ffe5; padding: 8px; margin-bottom: 8px;
+    font-size: 10px; box-shadow: 0 0 12px rgba(0,255,229,.3);
+  }
+  .screen-v02 .stat-row .lbl { color: #ff0080; text-transform: uppercase; }
+  .screen-v02 .stat-row .val { color: #fff; font-size: 18px; font-weight: 900; }
+  .screen-v02 .glitch-btn {
+    background: linear-gradient(45deg, #ff0080, #00ffe5);
+    color: #000; padding: 10px; text-align: center;
+    font-weight: 900; text-transform: uppercase; letter-spacing: 2px;
+    font-size: 11px; margin-top: 12px;
+  }
+
+  /* — V0.3: Health.app clone — */
+  .screen-v03 {
+    background: #f2f2f7; color: #000;
+    font-family: -apple-system, sans-serif;
+    padding: 50px 14px 14px;
+  }
+  .screen-v03 h3 { font-size: 22px; font-weight: 800; margin-bottom: 4px; letter-spacing: -.5px; }
+  .screen-v03 .date { color: #8e8e93; font-size: 11px; margin-bottom: 16px; }
+  .screen-v03 .ring {
+    width: 100%; height: 110px; background: white; border-radius: 14px;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px; margin-bottom: 10px;
+  }
+  .screen-v03 .ring-circle {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: conic-gradient(#ff3b30 75%, #ffe5e3 0);
+    flex-shrink: 0;
+    display: grid; place-items: center;
+  }
+  .screen-v03 .ring-circle.move { background: conic-gradient(#a8e022 60%, #e8f5d0 0); }
+  .screen-v03 .ring-inner { width: 46px; height: 46px; background: white; border-radius: 50%; }
+  .screen-v03 .ring-label { font-size: 11px; color: #8e8e93; text-transform: uppercase; font-weight: 600; }
+  .screen-v03 .ring-value { font-size: 16px; font-weight: 800; }
+  .screen-v03 .copycat-tag {
+    position: absolute; top: 8px; right: 8px;
+    background: #ff3b30; color: white; padding: 3px 8px;
+    border-radius: 6px; font-size: 9px; font-weight: 700;
+    z-index: 3;
+  }
+
+  /* — V1.0: Stackd current — */
+  .screen-v1 {
+    background: #0a0a0a; color: #f5f5f5;
+    font-family: 'Inter', sans-serif;
+    padding: 50px 14px 14px;
+  }
+  .screen-v1 .v1-logo {
+    font-weight: 900; font-style: italic; font-size: 22px;
+    color: var(--lime); letter-spacing: -.02em; margin-bottom: 14px;
+  }
+  .screen-v1 .v1-logo span { color: #fff; }
+  .screen-v1 .greet { font-size: 11px; color: var(--sub); }
+  .screen-v1 .name { font-size: 24px; font-weight: 900; letter-spacing: -.04em; margin-bottom: 14px; }
+  .screen-v1 .v1-streak {
+    background: #161616; border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  }
+  .screen-v1 .v1-streak-num {
+    font-size: 28px; font-weight: 900; color: var(--lime);
+    letter-spacing: -.03em;
+  }
+  .screen-v1 .v1-streak-lbl { font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: .08em; }
+  .screen-v1 .v1-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+  .screen-v1 .v1-day {
+    aspect-ratio: 1; border-radius: 4px; background: var(--surface-2);
+    font-size: 8px; display: grid; place-items: center; color: var(--dim);
+  }
+  .screen-v1 .v1-day.done { background: var(--lime); color: #000; font-weight: 800; }
+  .screen-v1 .v1-card-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+  }
+  .screen-v1 .v1-card {
+    background: #161616; border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px;
+  }
+  .screen-v1 .v1-card .ic { font-size: 16px; }
+  .screen-v1 .v1-card .ttl { font-size: 11px; font-weight: 700; margin-top: 4px; }
+  .screen-v1 .v1-card .desc { font-size: 9px; color: var(--sub); margin-top: 2px; }
+  .screen-v1 .v1-nav {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    background: rgba(20,20,20,.95); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 8px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+  }
+  .screen-v1 .v1-nav > div { padding: 4px 2px; text-align: center; font-size: 8px; color: var(--dim); }
+  .screen-v1 .v1-nav > div.on { color: var(--lime); }
+
+  /* ── Year/era label below phone ── */
+  .era-label {
+    text-align: center; margin-top: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: var(--dim);
+  }
+  .era-label b { color: var(--text-2); }
+
+  /* ── Quote ── */
+  .quote {
+    border-left: 3px solid var(--lime);
+    padding: 4px 0 4px 24px; margin: 32px 0 0;
+    font-size: 18px; font-style: italic;
+    color: var(--text-2); line-height: 1.5;
+    max-width: 580px;
+  }
+  .quote-attr {
+    margin-top: 10px; font-size: 12px; color: var(--dim);
+    font-style: normal; letter-spacing: .04em;
+  }
+
+  /* ── Stats ── */
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0; margin-top: 48px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-grid .stat {
+    padding: 28px 24px;
+    border-right: 1px solid var(--border);
+  }
+  .stat-grid .stat:last-child { border-right: none; }
+  .stat-num {
+    font-size: clamp(32px, 4vw, 52px);
+    font-weight: 800; letter-spacing: -.04em;
+    color: var(--lime); line-height: 1;
+  }
+  .stat-lbl {
+    font-size: 12px; color: var(--sub); margin-top: 8px;
+    font-weight: 500; letter-spacing: .02em;
+  }
+
+  /* ── Lessons list (numbered) ── */
+  .lessons { margin-top: 32px; max-width: 720px; }
+  .lesson { display: flex; gap: 24px; padding: 22px 0; border-top: 1px solid var(--border); }
+  .lesson:last-child { border-bottom: 1px solid var(--border); }
+  .lesson-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; font-weight: 600;
+    color: var(--lime); width: 32px; flex-shrink: 0;
+    padding-top: 4px;
+  }
+  .lesson-content { flex: 1; }
+  .lesson-title { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .lesson-body { font-size: 14px; color: var(--sub); line-height: 1.55; }
+
+  /* ── Timeline horizontal ── */
+  .h-timeline {
+    margin-top: 48px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+    position: relative;
+  }
+  .h-timeline::before {
+    content: ''; position: absolute;
+    top: 28px; left: 5%; right: 5%; height: 1px; background: var(--border);
+    z-index: 0;
+  }
+  .h-stage { text-align: left; padding: 0 12px; position: relative; z-index: 1; }
+  .h-stage-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--bg); border: 2px solid var(--border-2);
+    margin-bottom: 16px; margin-top: 22px;
+  }
+  .h-stage.active .h-stage-dot { background: var(--lime); border-color: var(--lime); box-shadow: 0 0 12px rgba(200,255,0,.5); }
+  .h-stage-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600; color: var(--dim);
+    letter-spacing: .08em; margin-bottom: 6px;
+  }
+  .h-stage.active .h-stage-label { color: var(--lime); }
+  .h-stage-name {
+    font-size: 16px; font-weight: 800; color: var(--text);
+    margin-bottom: 4px; letter-spacing: -.01em;
+  }
+  .h-stage-body { font-size: 12px; color: var(--sub); line-height: 1.5; }
+
+  /* ── Big number callout ── */
+  .big-num {
+    font-size: clamp(120px, 18vw, 260px);
+    font-weight: 900; letter-spacing: -.06em;
+    color: var(--lime); line-height: .9;
+    font-style: italic;
+  }
+
+  /* ── Closer / title slide ── */
+  .closer { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+  .closer-logo {
+    font-size: clamp(80px, 13vw, 180px);
+    font-weight: 900; font-style: italic;
+    color: var(--lime); letter-spacing: -.05em; line-height: 1;
+  }
+  .closer-logo .dot { color: #fff; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; gap: 40px; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+    .stat-grid .stat { border-right: none; border-bottom: 1px solid var(--border); }
+    .stat-grid .stat:nth-child(2) { border-right: none; }
+    .h-timeline { grid-template-columns: 1fr; gap: 16px; }
+    .h-timeline::before { display: none; }
+    .h-stage { padding: 0; }
+    .slide { padding: 80px 6vw 70px; }
+  }
+
+  /* ── Build-up animation ── */
+  .slide.active .chapter,
+  .slide.active h1.head,
+  .slide.active p.lead,
+  .slide.active .quote,
+  .slide.active .stat-grid,
+  .slide.active .lessons,
+  .slide.active .h-timeline,
+  .slide.active .phone,
+  .slide.active .era-label {
+    animation: rise .6s cubic-bezier(.4,0,.2,1) backwards;
+  }
+  .slide.active h1.head { animation-delay: .05s; }
+  .slide.active p.lead { animation-delay: .12s; }
+  .slide.active .quote { animation-delay: .18s; }
+  .slide.active .stat-grid { animation-delay: .15s; }
+  .slide.active .lessons { animation-delay: .1s; }
+  .slide.active .h-timeline { animation-delay: .15s; }
+  .slide.active .phone { animation-delay: .15s; }
+  .slide.active .era-label { animation-delay: .25s; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="brand">Stackd<span class="dot">.</span><span class="sub">Build Story · 2025</span></div>
+  <div id="counter"><b id="cur">01</b> &nbsp;/&nbsp; <span id="tot">14</span></div>
+</div>
+<div id="progress"></div>
+
+<button class="nav-arrow" id="prev" aria-label="Previous">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+</button>
+<button class="nav-arrow" id="next" aria-label="Next">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg>
+</button>
+
+<div id="deck">
+
+  <!-- ════════ 01 — COVER ════════ -->
+  <div class="slide active">
+    <div class="slide-inner closer">
+      <div class="chapter">Case Study · 2025</div>
+      <div class="closer-logo">Stackd<span class="dot">.</span></div>
+      <h2 class="sub-head" style="max-width:680px;margin-top:8px;">From a Bootstrap prototype to a real fitness app — and the eleven months it took to get there.</h2>
+      <div style="margin-top:24px;font-size:13px;color:var(--dim);letter-spacing:.04em;">A behind-the-scenes look at what we built, what we threw away, and why.</div>
+    </div>
+  </div>
+
+  <!-- ════════ 02 — THE PROBLEM ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">The Problem</div>
+      <div class="split">
+        <div>
+          <h1 class="head">Most teenagers walking into a gym for the first time have <em>no idea what they're doing.</em></h1>
+        </div>
+        <div>
+          <p class="lead">
+            Existing fitness apps are built for adults who already lift. They assume you know what a deload is, that you own a heart rate monitor, that you care about VO2 max.
+          </p>
+          <p class="lead" style="margin-top:20px;">
+            The 16-year-old asking <strong>"do I do legs today or skip them?"</strong> has nowhere to go. So they end up on TikTok watching some guy with a fake natty card. We wanted to fix that.
+          </p>
+          <div class="quote">
+            "The first fitness app I ever downloaded asked me my one-rep max on bench. I'd never benched in my life."
+            <div class="quote-attr">— Early user interview, January 2025</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 03 — THE JOURNEY ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">The Journey</div>
+      <h1 class="head">Four versions. <em>Three rewrites.</em> One we actually like.</h1>
+      <p class="lead" style="margin-top:8px;">
+        Stackd didn't show up looking the way it does now. The version you see today is the fourth attempt — every one before it taught us something the next one had to fix.
+      </p>
+      <div class="h-timeline">
+        <div class="h-stage">
+          <div class="h-stage-dot"></div>
+          <div class="h-stage-label">FEB 2025</div>
+          <div class="h-stage-name">v0.1 — "Bootstrap"</div>
+          <div class="h-stage-body">A weekend prototype thrown together in jQuery and Bootstrap. Looked like a 2014 SaaS dashboard. Functional, ugly.</div>
+        </div>
+        <div class="h-stage">
+          <div class="h-stage-dot"></div>
+          <div class="h-stage-label">APR 2025</div>
+          <div class="h-stage-name">v0.2 — "Cyberpunk"</div>
+          <div class="h-stage-body">Tried to make it edgy. Neon pink, terminal fonts, scanlines. Looked like a hacker movie from 1999. Users hated it.</div>
+        </div>
+        <div class="h-stage">
+          <div class="h-stage-dot"></div>
+          <div class="h-stage-label">JUL 2025</div>
+          <div class="h-stage-name">v0.3 — "The Clone"</div>
+          <div class="h-stage-body">Copied Apple Health beat-for-beat. Three colored rings, light grey cards. Beautiful but soulless — no identity of our own.</div>
+        </div>
+        <div class="h-stage active">
+          <div class="h-stage-dot"></div>
+          <div class="h-stage-label">NOV 2025</div>
+          <div class="h-stage-name">v1.0 — "Stackd"</div>
+          <div class="h-stage-body">Dark, lime, italic. Designed for teenagers who actually lift. The one we're shipping. The one that finally feels right.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 04 — V0.1 BOOTSTRAP ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="split">
+        <div>
+          <div class="chapter">v0.1 — February 2025</div>
+          <h1 class="head">It looked like a <em>1099 tax form.</em></h1>
+          <p class="lead">
+            The first version was a Bootstrap 4 monstrosity. White background, blue buttons, alert banners everywhere. We had four navigation tabs labelled "Workouts," "Diet," "Progress," and "Account" because that's what every other app had.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            We showed it to two 17-year-old basketball players. One said it looked like the website his school used to log detention. The other asked if it was made by the government.
+          </p>
+          <div class="quote">
+            "I'd rather get yelled at by a coach than open this app."
+            <div class="quote-attr">— Test user #3, age 17</div>
+          </div>
+        </div>
+        <div>
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="screen-v01">
+                <div class="nav">☰ FitTrack Pro</div>
+                <h3>Welcome back, User!</h3>
+                <p style="font-size:11px;color:#666;margin-bottom:10px;">Track your fitness journey today.</p>
+                <div>
+                  <div class="btn-bs">Log Workout</div>
+                  <div class="btn-bs success">Add Meal</div>
+                  <div class="btn-bs warn">Weigh In</div>
+                </div>
+                <div class="alert">✓ Streak: 0 days. Get started!</div>
+                <div style="margin-top:12px;font-size:11px;color:#333;">
+                  <b>Today's plan:</b><br>
+                  • Bench Press 3x10<br>
+                  • Squats 3x10<br>
+                  • Deadlift 3x5
+                </div>
+                <div class="tabs">
+                  <div>📊 Stats</div>
+                  <div>🍎 Diet</div>
+                  <div>👤 Profile</div>
+                  <div>⚙️ Settings</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="era-label"><b>v0.1</b> &middot; Bootstrap 4 &middot; jQuery &middot; "the SaaS years"</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 05 — V0.2 CYBERPUNK ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="split">
+        <div>
+          <div class="chapter">v0.2 — April 2025</div>
+          <h1 class="head">We overcorrected into <em>cyberpunk.</em></h1>
+          <p class="lead">
+            Decided we needed "vibe." Threw out the Bootstrap, brought in scanlines, neon pink, cyan terminal text, and a glitch animation on every button. Looked like a movie about a teenager hacking the Pentagon.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            One user got a migraine in under three minutes. Another said it was "tryhard." A third asked if she had to be "into anime" to use the app. None of them came back.
+          </p>
+          <p class="body" style="margin-top:14px;">
+            <strong style="color:var(--text);">Lesson:</strong> aesthetic isn't identity. We picked a vibe before we picked a user.
+          </p>
+        </div>
+        <div>
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="screen-v02">
+                <h3>// LIFT.SYS</h3>
+                <div class="stat-row">
+                  <div class="lbl">SESSIONS</div>
+                  <div class="val">07</div>
+                </div>
+                <div class="stat-row">
+                  <div class="lbl">TONNAGE</div>
+                  <div class="val">12,400 KG</div>
+                </div>
+                <div class="stat-row">
+                  <div class="lbl">CALORIES</div>
+                  <div class="val">2,340</div>
+                </div>
+                <div class="glitch-btn">▶ INITIATE LIFT</div>
+                <div style="margin-top:10px;font-size:9px;color:#00ffe5;opacity:.7;">
+                  > sys.ready<br>
+                  > auth: <span style="color:#ff0080;">PASSED</span><br>
+                  > load_plan(pull_day)<br>
+                  > _
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="era-label"><b>v0.2</b> &middot; Custom CSS &middot; "the mistake era"</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 06 — V0.3 CLONE ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="split">
+        <div>
+          <div class="chapter">v0.3 — July 2025</div>
+          <h1 class="head">Then we copied <em>Apple Health.</em></h1>
+          <p class="lead">
+            After cyberpunk failed, we panicked and went the opposite direction. Three colorful rings, a light grey background, San Francisco font, soft rounded cards. Pixel-perfect Apple Health knockoff.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            Testers said it was "beautiful." They also said it felt like every other app on their phone — and they couldn't tell what it was for. We had no identity. We were a screenshot in a moodboard.
+          </p>
+          <div class="quote">
+            "If I want Apple Health, I'll just use Apple Health."
+            <div class="quote-attr">— Test user #11, age 19</div>
+          </div>
+        </div>
+        <div>
+          <div class="phone">
+            <span class="copycat-tag">CLONE</span>
+            <div class="phone-screen">
+              <div class="screen-v03">
+                <h3>Summary</h3>
+                <div class="date">Thursday, 17 July</div>
+                <div class="ring">
+                  <div class="ring-circle">
+                    <div class="ring-inner"></div>
+                  </div>
+                  <div>
+                    <div class="ring-label">Activity</div>
+                    <div class="ring-value">412 / 550 cal</div>
+                  </div>
+                </div>
+                <div class="ring">
+                  <div class="ring-circle move">
+                    <div class="ring-inner"></div>
+                  </div>
+                  <div>
+                    <div class="ring-label">Workouts</div>
+                    <div class="ring-value">1 of 2</div>
+                  </div>
+                </div>
+                <div class="ring">
+                  <div class="ring-circle" style="background:conic-gradient(#5ac8fa 40%, #d6efff 0);">
+                    <div class="ring-inner"></div>
+                  </div>
+                  <div>
+                    <div class="ring-label">Stand</div>
+                    <div class="ring-value">8 of 12 hrs</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="era-label"><b>v0.3</b> &middot; SwiftUI feel &middot; "the soulless era"</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 07 — V1.0 STACKD ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="split">
+        <div>
+          <div class="chapter">v1.0 — November 2025</div>
+          <h1 class="head">And then we built <em>Stackd.</em></h1>
+          <p class="lead">
+            Dark background. Electric lime. Bold italic wordmark. A design that doesn't borrow from Apple, from Whoop, from MyFitnessPal — from anyone.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            We talked to twenty teenagers. They didn't want pastel. They didn't want corporate. They wanted something that looked like the kind of app their favorite athletes might actually use. So we built that.
+          </p>
+          <p class="body" style="margin-top:14px;">
+            First test session in November, a 15-year-old wrestler said: <strong style="color:var(--lime);font-style:italic;">"this looks sick."</strong> First time we'd ever heard that. We knew we had it.
+          </p>
+        </div>
+        <div>
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="screen-v1">
+                <div class="v1-logo">Stackd<span>.</span></div>
+                <div class="greet">Good evening,</div>
+                <div class="name">Oskar.</div>
+                <div class="v1-streak">
+                  <div class="v1-streak-num">5</div>
+                  <div class="v1-streak-lbl">Day Streak · keep it alive</div>
+                  <div class="v1-week">
+                    <div class="v1-day done">M</div>
+                    <div class="v1-day done">T</div>
+                    <div class="v1-day done">W</div>
+                    <div class="v1-day done">T</div>
+                    <div class="v1-day done">F</div>
+                    <div class="v1-day">S</div>
+                    <div class="v1-day">S</div>
+                  </div>
+                </div>
+                <div class="v1-card-row">
+                  <div class="v1-card">
+                    <div class="ic" style="color:var(--lime);">🤖</div>
+                    <div class="ttl">AI Coach</div>
+                    <div class="desc">Ask anything</div>
+                  </div>
+                  <div class="v1-card">
+                    <div class="ic" style="color:var(--lime);">📸</div>
+                    <div class="ttl">Cal AI</div>
+                    <div class="desc">Snap a meal</div>
+                  </div>
+                </div>
+                <div class="v1-nav">
+                  <div class="on">Home</div>
+                  <div>Coach</div>
+                  <div>Cal AI</div>
+                  <div>Progress</div>
+                  <div>More</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="era-label"><b>v1.0</b> &middot; Vanilla JS PWA &middot; <span style="color:var(--lime);">live now</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 08 — TECHNICAL FIGHT 1 ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">Behind the Scenes · Fight #1</div>
+      <h1 class="head">The logo had a <em>black box behind it</em> for two weeks.</h1>
+      <div class="split tight" style="margin-top:32px;">
+        <div>
+          <p class="lead">
+            Our SVG wordmark loaded its font via <span class="mono">@import url()</span>. On localhost: perfect. On Vercel: a mysterious dark rectangle appeared behind the text. We spent four days assuming it was a CSS bug.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            It wasn't. Browsers block external resource loads inside SVGs used as <span class="mono">&lt;img&gt;</span> or background-image — for security. The font never loaded. The fallback rendered weirdly. The "black box" was the SVG's own outline showing through broken text.
+          </p>
+          <p class="body" style="margin-top:14px;">
+            <strong style="color:var(--text);">Fix:</strong> embed the SVG inline in the DOM, load the font in the HTML <span class="mono">&lt;head&gt;</span>, never use SVG <span class="mono">@import</span> again.
+          </p>
+        </div>
+        <div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.7;color:var(--text-2);">
+            <div style="color:var(--dim);">// logo.svg — the broken version</div>
+            <div style="color:var(--red);">&lt;style&gt;</div>
+            &nbsp;&nbsp;<span style="color:var(--red);">@import url(</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#ffa07a;">'fonts.googleapis.com/Inter'</span><br>
+            &nbsp;&nbsp;<span style="color:var(--red);">);</span><br>
+            <div style="color:var(--red);">&lt;/style&gt;</div>
+            <div style="color:var(--red);margin-top:8px;">// ❌ silently blocked by browser</div>
+            <hr style="border:0;border-top:1px dashed var(--border-2);margin:16px 0;">
+            <div style="color:var(--dim);">// logo.svg — the fix</div>
+            <div><span style="color:var(--lime);">&lt;text</span> font-family=<span style="color:#ffa07a;">"Inter"</span><br>
+            &nbsp;&nbsp;font-weight=<span style="color:#ffa07a;">"900"</span><br>
+            &nbsp;&nbsp;font-style=<span style="color:#ffa07a;">"italic"</span><span style="color:var(--lime);">&gt;</span><br>
+            &nbsp;&nbsp;Stackd<br>
+            <span style="color:var(--lime);">&lt;/text&gt;</span></div>
+            <div style="color:var(--lime);margin-top:8px;">// ✓ inherits page fonts</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 09 — TECHNICAL FIGHT 2 ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">Behind the Scenes · Fight #2</div>
+      <h1 class="head">The AI coach was <em>faking it.</em></h1>
+      <p class="lead" style="margin-top:8px;">
+        For the first three months, our "AI coach" was twelve hardcoded responses behind a regex switch statement. Users figured it out fast.
+      </p>
+      <div class="lessons" style="margin-top:24px;">
+        <div class="lesson">
+          <div class="lesson-num">01.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">It kept giving identical answers</div>
+            <div class="lesson-body">Ask "how do I gain weight?" three times — get the same paragraph three times. One tester sent a screenshot to his friend captioned "ai my ass."</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">02.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">It didn't know who you were</div>
+            <div class="lesson-body">A user told it she was 14 and pregnant. It recommended creatine. We turned the coach off that night.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">03.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">The fix: real Claude, real context</div>
+            <div class="lesson-body">Replaced the regex with a Vercel serverless function calling Claude Sonnet 4. System prompt includes the user's age, sport, goal, and experience. Real conversations. Personalized. Safe.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 10 — TECHNICAL FIGHT 3 ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="split tight">
+        <div>
+          <div class="chapter">Behind the Scenes · Fight #3</div>
+          <h1 class="head">Nobody could see our <em>updates.</em></h1>
+          <p class="lead">
+            We shipped seventeen deploys in a row that users never saw. Our PWA's service worker was caching the original files and refusing to fetch new ones.
+          </p>
+          <p class="body" style="margin-top:20px;">
+            The cache version was locked to <span class="mono">stackd-v1</span> — and we'd never bumped it. From the browser's perspective, nothing had changed since launch.
+          </p>
+          <p class="body" style="margin-top:14px;">
+            <strong style="color:var(--text);">Fix:</strong> bump the SW version on every deploy. Add <span class="mono">no-cache</span> headers on HTML / JS / CSS at the CDN layer. Treat the cache version as a kill switch — never let it go stale again.
+          </p>
+        </div>
+        <div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;text-align:center;">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);letter-spacing:.1em;margin-bottom:16px;">DEPLOYS WITH ZERO VISIBLE CHANGE</div>
+            <div style="font-size:120px;font-weight:900;color:var(--red);letter-spacing:-.05em;line-height:1;">17</div>
+            <div style="font-size:13px;color:var(--sub);margin-top:16px;line-height:1.5;">Two weeks of "did you push it?" messages.<br>Two weeks of saying yes.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 11 — STATS / PROOF ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">By The Numbers</div>
+      <h1 class="head">Eleven months. <em>2,400 lines.</em> Three rewrites.</h1>
+      <p class="lead">A complete look at what shipping Stackd actually cost.</p>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="stat-num">2,431</div>
+          <div class="stat-lbl">Lines of JavaScript</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">0</div>
+          <div class="stat-lbl">Build steps</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">94</div>
+          <div class="stat-lbl">Vercel deploys</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">11</div>
+          <div class="stat-lbl">Color schemes tested</div>
+        </div>
+      </div>
+      <div class="stat-grid" style="border-top:none;margin-top:-1px;">
+        <div class="stat">
+          <div class="stat-num">22</div>
+          <div class="stat-lbl">User interviews</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">4</div>
+          <div class="stat-lbl">App versions shipped</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">3</div>
+          <div class="stat-lbl">Full rewrites</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">1</div>
+          <div class="stat-lbl">We're keeping</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 12 — LESSONS ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">What We Learned</div>
+      <h1 class="head">Five things we'd tell <em>past us.</em></h1>
+      <div class="lessons">
+        <div class="lesson">
+          <div class="lesson-num">01.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Pick a user before you pick a vibe.</div>
+            <div class="lesson-body">We spent a month on cyberpunk because it looked cool. Then we realized none of our users were 25-year-old programmers. They were 16-year-old athletes. Design follows audience, not mood.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">02.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Fake AI is worse than no AI.</div>
+            <div class="lesson-body">Hardcoded responses don't fool anyone. If you can't afford real AI calls, don't pretend. Make it a button that opens a Google search instead. At least that's honest.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">03.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Ship the rewrite earlier.</div>
+            <div class="lesson-body">We knew v0.1 was wrong by week two. We kept patching it for three months. Every fix made the eventual rewrite harder. When the foundation is wrong, start over — sooner is cheaper than later.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">04.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Cache invalidation is the only real problem.</div>
+            <div class="lesson-body">Phil Karlton was right. We lost two weeks to a service worker that refused to die. Bump the version on every deploy. Treat your CDN like an enemy combatant.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">05.</div>
+          <div class="lesson-content">
+            <div class="lesson-title">A 15-year-old saying "this looks sick" is worth more than a hundred design awards.</div>
+            <div class="lesson-body">We didn't know we'd nailed it until a real teenager said so. The metric isn't pixel perfection. It's whether the person you built it for actually wants to open it.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 13 — WHAT'S NEXT ════════ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="chapter">What's Next</div>
+      <h1 class="head">The shipped version is the <em>starting line.</em></h1>
+      <p class="lead">v1.0 covers the core. Here's the order we're building everything else.</p>
+      <div class="lessons" style="margin-top:32px;">
+        <div class="lesson">
+          <div class="lesson-num">Q1</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Stripe integration — real revenue</div>
+            <div class="lesson-body">Pro subscription currently mocks the purchase. Wire up Stripe (or RevenueCat) so we can actually charge for AI coaching and Cal AI.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">Q1</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Supabase auth + cloud sync</div>
+            <div class="lesson-body">Get user data off localStorage and into Postgres. Cross-device sync. Real password reset. Real social login. The boring stuff that matters.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">Q2</div>
+          <div class="lesson-content">
+            <div class="lesson-title">App Store via Capacitor</div>
+            <div class="lesson-body">Wrap the PWA in a native shell. Submit to iOS and Google Play. We don't need to rewrite in Swift — the web app is already good enough.</div>
+          </div>
+        </div>
+        <div class="lesson">
+          <div class="lesson-num">Q3</div>
+          <div class="lesson-content">
+            <div class="lesson-title">Live crew features</div>
+            <div class="lesson-body">Real-time friend activity, group challenges, leaderboards. The social layer we always wanted, once the auth backend exists to support it.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ 14 — CLOSER ════════ -->
+  <div class="slide">
+    <div class="slide-inner closer">
+      <div class="chapter">Try It</div>
+      <div class="closer-logo">Stackd<span class="dot">.</span></div>
+      <h2 class="sub-head" style="max-width:680px;">Live now. Free to install. Pro features behind a $4.99 paywall.</h2>
+      <a href="https://stackd-nine.vercel.app/app" target="_blank" style="font-family:'JetBrains Mono',monospace;font-size:clamp(16px,2vw,22px);font-weight:600;color:var(--lime);text-decoration:none;border-bottom:1px solid rgba(200,255,0,.3);padding-bottom:6px;margin-top:8px;">
+        stackd-nine.vercel.app/app  ↗
+      </a>
+      <div style="display:flex;flex-wrap:wrap;gap:40px;margin-top:48px;font-size:13px;color:var(--sub);">
+        <div>
+          <div style="color:var(--lime);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:600;margin-bottom:6px;">iOS</div>
+          Safari → Share → Add to Home Screen
+        </div>
+        <div>
+          <div style="color:var(--lime);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:600;margin-bottom:6px;">ANDROID</div>
+          Chrome → Menu → Install app
+        </div>
+        <div>
+          <div style="color:var(--lime);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:600;margin-bottom:6px;">DESKTOP</div>
+          Address bar → Install icon
+        </div>
+      </div>
+      <div style="margin-top:64px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);letter-spacing:.06em;">
+        — END · Thanks for following along
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+
+  const tot = document.getElementById('tot');
+  const cur = document.getElementById('cur');
+  tot.textContent = String(total).padStart(2, '0');
+
+  function goTo(idx) {
+    if (idx < 0 || idx >= total) return;
+    slides[current].classList.remove('active');
+    current = idx;
+    slides[current].classList.add('active');
+    cur.textContent = String(current + 1).padStart(2, '0');
+    document.getElementById('progress').style.width = ((current + 1) / total * 100) + '%';
+  }
+
+  document.getElementById('next').onclick = () => goTo(current + 1);
+  document.getElementById('prev').onclick = () => goTo(current - 1);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); goTo(current - 1); }
+    if (e.key === 'Home') goTo(0);
+    if (e.key === 'End') goTo(total - 1);
+    if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.();
+  });
+
+  // Touch swipe
+  let touchX = 0;
+  document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const dx = touchX - e.changedTouches[0].clientX;
+    if (Math.abs(dx) > 50) goTo(current + (dx > 0 ? 1 : -1));
+  });
+
+  goTo(0);
+</script>
+</body>
+</html>

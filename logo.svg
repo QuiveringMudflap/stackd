@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" role="img" aria-label="Stackd.">
+  <text x="10" y="126"
+    font-family="'Helvetica Neue', 'Arial Black', Arial, system-ui, -apple-system, sans-serif"
+    font-weight="900"
+    font-style="italic"
+    font-size="140"
+    letter-spacing="-5"
+    fill="#C8FF00">Stackd</text>
+  <circle cx="502" cy="118" r="12" fill="#FFFFFF"/>
+</svg>

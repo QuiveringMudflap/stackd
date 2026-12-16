@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" ry="112" fill="#0A0A0A"/>
+  <text x="256" y="380"
+        font-family="Inter, 'Helvetica Neue', Arial, sans-serif"
+        font-weight="900"
+        font-style="italic"
+        font-size="380"
+        text-anchor="middle"
+        fill="#C8FF00"
+        letter-spacing="-10"
+        filter="url(#glow)">S</text>
+</svg>
